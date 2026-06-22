@@ -20,6 +20,11 @@ const state = {
 
 /* ---------- DOM ---------- */
 const svg = d3.select("#map");
+const defs = svg.append("defs");
+const globeClip = defs.append("clipPath")
+  .attr("id", "globe-clip")
+  .attr("clipPathUnits", "userSpaceOnUse");
+globeClip.append("path");
 const gRoot = svg.append("g").attr("class", "root");
 const gMap = gRoot.append("g").attr("class", "map-layer");
 const gDots = gRoot.append("g").attr("class", "dots-layer");
@@ -88,6 +93,8 @@ async function loadWorld() {
 
 function drawBaseMap() {
   const path = d3.geoPath(activeProjection());
+  globeClip.select("path").datum(world.sphere).attr("d", path);
+  gDots.attr("clip-path", state.projection === "globe" ? "url(#globe-clip)" : null);
   gMap.selectAll("*").remove();
   gMap.append("path").datum(world.sphere).attr("class", "sphere").attr("d", path);
   gMap.append("path").datum(world.graticule).attr("class", "graticule").attr("d", path);
@@ -153,7 +160,15 @@ function radius(count) {
   return Math.min(18, 1.8 + Math.sqrt(count) * 1.6);
 }
 
+function isVisibleOnGlobe(lat, lon) {
+  if (state.projection !== "globe") return true;
+  const [lambda, phi] = orthographic.rotate();
+  const center = [-lambda, -phi];
+  return d3.geoDistance([lon, lat], center) <= Math.PI / 2 + 1e-6;
+}
+
 function projectPoint(lat, lon) {
+  if (!isVisibleOnGlobe(lat, lon)) return null;
   const p = activeProjection()([lon, lat]);
   if (!p || !Number.isFinite(p[0]) || !Number.isFinite(p[1])) return null;
   return p;
